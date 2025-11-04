@@ -1,0 +1,8 @@
+Configuration,Memory Layers,Memory Size,Memory Parameters,Total Parameters,Memory Overhead (%)
+Base Model,[],0,0,"110,000,000",0.00%
+Single Layer (64),[6],64,"2,409,984","112,409,984",2.19%
+Single Layer (128),[6],128,"2,458,624","112,458,624",2.24%
+Two Layer (64),"[6, 9]",64,"4,819,968","114,819,968",4.38%
+Two Layer (128),"[6, 9]",128,"4,917,248","114,917,248",4.47%
+Multi Layer (64),"[3, 6, 9]",64,"7,229,952","117,229,952",6.57%
+Multi Layer (128),"[3, 6, 9]",128,"7,375,872","117,375,872",6.71%

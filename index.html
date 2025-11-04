@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory-Augmented Transformer: Token-to-Memory Architecture</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>Memory-Augmented Transformer</h1>
+            <p class="subtitle">Token-to-Memory Architecture for Enhanced Transformer Models</p>
+            <div class="theme-toggle">
+                <button id="theme-toggle" class="btn btn--outline btn--sm">
+                    <span id="theme-icon">🌙</span> Toggle Theme
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="overview">Overview</button>
+            <button class="tab-btn" data-tab="architecture">Architecture</button>
+            <button class="tab-btn" data-tab="demo">Interactive Demo</button>
+            <button class="tab-btn" data-tab="comparison">Model Comparison</button>
+            <button class="tab-btn" data-tab="implementation">Implementation</button>
+            <button class="tab-btn" data-tab="technical">Technical Details</button>
+        </nav>
+
+        <!-- Tab Content -->
+        <main class="tab-content">
+            <!-- Overview Tab -->
+            <section id="overview" class="tab-pane active">
+                <div class="hero-section">
+                    <div class="hero-content">
+                        <h2>Revolutionary Token-to-Memory Attention</h2>
+                        <p>Enhance your transformer models with persistent memory layers that maintain context across sequences while remaining compatible with pre-trained weights.</p>
+                        
+                        <div class="feature-grid">
+                            <div class="feature-card">
+                                <h3>🧠 Memory Persistence</h3>
+                                <p>Dedicated memory banks that store and retrieve contextual information across processing steps</p>
+                            </div>
+                            <div class="feature-card">
+                                <h3>⚡ Low Overhead</h3>
+                                <p>Minimal computational cost with only 2-7% parameter overhead compared to base models</p>
+                            </div>
+                            <div class="feature-card">
+                                <h3>🔄 Pre-trained Compatible</h3>
+                                <p>Seamlessly integrate with existing BERT, RoBERTa, GPT-2, and other transformer models</p>
+                            </div>
+                            <div class="feature-card">
+                                <h3>⚙️ Configurable</h3>
+                                <p>Adjustable memory size, number of layers, and blend factors for optimal performance</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Architecture Tab -->
+            <section id="architecture" class="tab-pane">
+                <h2>Architecture Overview</h2>
+                <p>The memory-augmented transformer introduces a novel token-to-memory attention mechanism that acts as a middle layer between traditional token-to-token attention.</p>
+                
+                <div class="architecture-details">
+                    <h3>Key Components</h3>
+                    <div class="component-list">
+                        <div class="component">
+                            <h4>Token-to-Memory Attention</h4>
+                            <p>Tokens query dedicated memory banks to retrieve relevant contextual information, enhancing the model's ability to maintain long-term dependencies.</p>
+                        </div>
+                        <div class="component">
+                            <h4>Memory Banks</h4>
+                            <p>Learnable parameter matrices that store compressed representations of important contextual information across sequences.</p>
+                        </div>
+                        <div class="component">
+                            <h4>Memory Update Mechanism</h4>
+                            <p>Adaptive updates to memory banks based on processed tokens, allowing the model to learn and retain important patterns.</p>
+                        </div>
+                        <div class="component">
+                            <h4>Multi-head Support</h4>
+                            <p>Compatible with multi-head attention mechanisms, allowing parallel processing of different aspects of memory.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive Demo Tab -->
+            <section id="demo" class="tab-pane">
+                <h2>Interactive Demo</h2>
+                <p>Experiment with different memory configurations and see how they affect model behavior with realistic processing simulation.</p>
+                
+                <div class="demo-container">
+                    <!-- Sample Input Section -->
+                    <div class="demo-input">
+                        <div class="sample-selector">
+                            <h3>Sample Input Selection</h3>
+                            <div class="form-group">
+                                <label class="form-label" for="sample-dropdown">Choose a Sample</label>
+                                <select id="sample-dropdown" class="form-control">
+                                    <option value="">Select a sample input...</option>
+                                    <option value="single_sentence">Single Sentence - Simple processing</option>
+                                    <option value="multi_sentence">Multi-Sentence - Coreference resolution</option>
+                                    <option value="story_sequence">Story Sequence - Narrative continuity</option>
+                                    <option value="technical_text">Technical Text - Concept relationships</option>
+                                    <option value="conversation">Conversation - Context dependencies</option>
+                                </select>
+                            </div>
+                            <div class="sample-actions">
+                                <button id="load-sample-btn" class="btn btn--secondary" disabled>Load Sample</button>
+                                <button id="use-custom-btn" class="btn btn--outline">Use Custom Input</button>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label" for="input-text">Input Sequence</label>
+                            <textarea id="input-text" class="form-control" rows="4" placeholder="Enter your text sequence here to see how memory-augmented transformers process it...">The memory-augmented transformer processes information efficiently with persistent context.</textarea>
+                        </div>
+                        
+                        <!-- Memory State Indicator -->
+                        <div class="memory-state-panel">
+                            <h4>Memory Bank Status</h4>
+                            <div class="memory-slots" id="memory-slots">
+                                <!-- Memory slots will be populated by JavaScript -->
+                            </div>
+                            <div class="memory-info">
+                                <span class="memory-stat">Sequences Processed: <span id="sequences-processed">0</span></span>
+                                <span class="memory-stat">Active Slots: <span id="active-slots">0</span></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Configuration Panel -->
+                    <div class="demo-config">
+                        <h3>Configuration Panel</h3>
+                        <div class="config-grid">
+                            <div class="config-item">
+                                <label class="form-label">Memory Size: <span id="memory-size-value">128</span></label>
+                                <input type="range" id="memory-size" min="32" max="256" step="32" value="128" class="form-control">
+                            </div>
+                            <div class="config-item">
+                                <label class="form-label">Memory Layers: <span id="memory-layers-value">2</span></label>
+                                <input type="range" id="memory-layers" min="1" max="3" step="1" value="2" class="form-control">
+                            </div>
+                            <div class="config-item">
+                                <label class="form-label">Blend Factor: <span id="blend-factor-value">0.5</span></label>
+                                <input type="range" id="blend-factor" min="0.1" max="0.9" step="0.1" value="0.5" class="form-control">
+                            </div>
+                        </div>
+                        
+                        <div class="action-buttons">
+                            <button id="process-btn" class="btn btn--primary btn--lg btn--full-width">Process Sequence</button>
+                            <button id="process-next-btn" class="btn btn--outline btn--full-width" style="display: none;">Process Next Sequence</button>
+                            <button id="reset-memory-btn" class="btn btn--secondary btn--full-width" style="display: none;">Reset Memory</button>
+                        </div>
+                        
+                        <!-- Processing Progress -->
+                        <div class="processing-panel" id="processing-panel" style="display: none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progress-fill"></div>
+                            </div>
+                            <div class="processing-stage" id="processing-stage">Initializing...</div>
+                            <div class="processing-spinner">⚙️</div>
+                        </div>
+                    </div>
+
+                    <!-- Enhanced Results Section -->
+                    <div class="demo-results" id="demo-results" style="display: none;">
+                        <div class="results-header">
+                            <h3>Processing Results</h3>
+                            <button id="export-results-btn" class="btn btn--outline btn--sm">Export Results</button>
+                        </div>
+                        
+                        <div class="results-grid">
+                            <div class="result-card">
+                                <h4>Memory Usage</h4>
+                                <div class="stat">
+                                    <span class="stat-value" id="memory-usage">0%</span>
+                                    <span class="stat-label">Memory Utilization</span>
+                                </div>
+                            </div>
+                            <div class="result-card">
+                                <h4>Processing Time</h4>
+                                <div class="stat">
+                                    <span class="stat-value" id="processing-time">0ms</span>
+                                    <span class="stat-label">Computation Time</span>
+                                </div>
+                            </div>
+                            <div class="result-card">
+                                <h4>Parameters</h4>
+                                <div class="stat">
+                                    <span class="stat-value" id="param-count">110M</span>
+                                    <span class="stat-label">Total Parameters</span>
+                                </div>
+                            </div>
+                            <div class="result-card">
+                                <h4>Context Similarity</h4>
+                                <div class="stat">
+                                    <span class="stat-value" id="context-similarity">0.0</span>
+                                    <span class="stat-label">Cross-sequence Score</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Output Comparison -->
+                        <div class="output-comparison">
+                            <div class="comparison-tabs">
+                                <button class="comparison-tab active" data-output="memory">Memory-Enhanced</button>
+                                <button class="comparison-tab" data-output="original">Original Output</button>
+                                <button class="comparison-tab" data-output="attention">Attention Scores</button>
+                            </div>
+                            
+                            <div class="output-content">
+                                <div id="memory-output" class="output-box active">
+                                    Processing complete! The memory-augmented transformer has identified key patterns and stored relevant context for future reference.
+                                </div>
+                                <div id="original-output" class="output-box">
+                                    Standard transformer output without memory augmentation.
+                                </div>
+                                <div id="attention-output" class="output-box">
+                                    <div class="attention-visualization" id="attention-viz">
+                                        <!-- Attention scores will be displayed here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Memory Visualization -->
+                        <div class="memory-visualization">
+                            <h4>Memory State Visualization</h4>
+                            <div class="memory-bank-display" id="memory-bank-display">
+                                <!-- Memory bank visualization will be populated here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Model Comparison Tab -->
+            <section id="comparison" class="tab-pane">
+                <h2>Model Comparison</h2>
+                <p>Compare different memory configurations and their impact on model performance and overhead.</p>
+                
+                <div class="comparison-content">
+                    <div class="chart-container" style="position: relative; height: 400px;">
+                        <canvas id="overhead-chart"></canvas>
+                    </div>
+                    
+                    <div class="comparison-table">
+                        <h3>Configuration Comparison</h3>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Configuration</th>
+                                    <th>Memory Layers</th>
+                                    <th>Memory Size</th>
+                                    <th>Parameters</th>
+                                    <th>Overhead</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparison-table-body">
+                                <!-- Populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Implementation Tab -->
+            <section id="implementation" class="tab-pane">
+                <h2>Implementation Guide</h2>
+                <p>Learn how to integrate memory-augmented transformers into your projects with step-by-step instructions and code examples.</p>
+                
+                <div class="implementation-content">
+                    <div class="step-guide">
+                        <h3>Quick Start</h3>
+                        <div class="steps">
+                            <div class="step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Install Dependencies</h4>
+                                    <pre><code>pip install torch transformers numpy</code></pre>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Import Memory Layer</h4>
+                                    <pre><code>from memory_augmented_transformer import TokenToMemoryAttention</code></pre>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h4>Initialize Memory-Augmented Model</h4>
+                                    <pre><code>memory_layer = TokenToMemoryAttention(
+    d_model=768, 
+    num_heads=12, 
+    memory_size=128
+)</code></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="code-examples">
+                        <h3>Core Implementation</h3>
+                        <div class="code-section">
+                            <h4>Token-to-Memory Attention Layer</h4>
+                            <pre><code>class TokenToMemoryAttention(nn.Module):
+    def __init__(self, d_model=768, num_heads=12, memory_size=128):
+        super().__init__()
+        self.memory_bank = nn.Parameter(torch.randn(memory_size, d_model) * 0.02)
+        self.q_proj = nn.Linear(d_model, d_model, bias=False)
+        self.k_proj = nn.Linear(d_model, d_model, bias=False)
+        self.v_proj = nn.Linear(d_model, d_model, bias=False)
+        
+    def forward(self, hidden_states):
+        # Query from tokens, Key/Value from memory
+        q = self.q_proj(hidden_states)
+        k = self.k_proj(self.memory_bank)
+        v = self.v_proj(self.memory_bank)
+        
+        # Compute attention scores
+        attention_scores = torch.matmul(q, k.transpose(-2, -1))
+        attention_probs = F.softmax(attention_scores, dim=-1)
+        
+        # Apply attention to memory values
+        context = torch.matmul(attention_probs, v)
+        return context</code></pre>
+                        </div>
+                        
+                        <h4>Usage with Pre-trained Models</h4>
+                        <pre><code># Load pre-trained model with memory
+model, tokenizer = load_memory_augmented_bert(
+    model_name='bert-base-uncased',
+    memory_layers=[6],
+    memory_size=128
+)
+
+# Process with memory
+inputs = tokenizer("Your text here", return_tensors="pt")
+outputs = model(**inputs, use_memory=True)</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Technical Details Tab -->
+            <section id="technical" class="tab-pane">
+                <h2>Technical Details</h2>
+                <p>Deep dive into the mathematical formulation and technical aspects of memory-augmented transformers.</p>
+                
+                <div class="technical-content">
+                    <div class="math-section">
+                        <h3>Mathematical Formulation</h3>
+                        <div class="formula-box">
+                            <h4>Token-to-Memory Attention</h4>
+                            <p><strong>Query Matrix:</strong> Q = X * W_q</p>
+                            <p><strong>Key Matrix:</strong> K = M * W_k</p>
+                            <p><strong>Value Matrix:</strong> V = M * W_v</p>
+                            <p><strong>Attention Scores:</strong> A = softmax(Q * K^T / √d_k)</p>
+                            <p><strong>Output:</strong> O = A * V</p>
+                            <p class="formula-note">Where X is input tokens, M is memory bank, and W are learned projection matrices</p>
+                        </div>
+                    </div>
+
+                    <div class="memory-update">
+                        <h3>Memory Update Mechanism</h3>
+                        <div class="update-box">
+                            <p><strong>Memory Update:</strong> M' = αM + (1-α) * f(X, M)</p>
+                            <p><strong>Where:</strong></p>
+                            <ul>
+                                <li>α is the blend factor controlling update rate</li>
+                                <li>f(X, M) is the memory update function</li>
+                                <li>M' is the updated memory state</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="compatibility-section">
+                        <h3>Pre-trained Weight Compatibility</h3>
+                        <div class="compatibility-details">
+                            <p>The memory-augmented architecture maintains compatibility with pre-trained transformer weights by:</p>
+                            <ul>
+                                <li><strong>Additive Design:</strong> Memory layers are inserted as additional components without modifying existing attention mechanisms</li>
+                                <li><strong>Residual Connections:</strong> Memory outputs are combined with original token representations using residual connections</li>
+                                <li><strong>Initialization:</strong> Memory banks are initialized with small random values to avoid disrupting pre-trained behavior</li>
+                                <li><strong>Gradual Integration:</strong> Memory influence can be gradually increased during fine-tuning</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="performance-analysis">
+                        <h3>Performance Analysis</h3>
+                        <div class="perf-grid">
+                            <div class="perf-card">
+                                <h4>Computational Complexity</h4>
+                                <p><strong>Time:</strong> O(n×m + n×d²)</p>
+                                <p><strong>Space:</strong> O(m×d)</p>
+                                <p>Where n = sequence length, m = memory size, d = hidden dimension</p>
+                            </div>
+                            <div class="perf-card">
+                                <h4>Memory Overhead</h4>
+                                <p><strong>Single Layer:</strong> 2.19-2.24%</p>
+                                <p><strong>Multi Layer:</strong> 4.38-6.71%</p>
+                                <p>Overhead scales linearly with number of memory layers</p>
+                            </div>
+                            <div class="perf-card">
+                                <h4>Supported Models</h4>
+                                <ul>
+                                    <li>BERT (all variants)</li>
+                                    <li>RoBERTa</li>
+                                    <li>GPT-2</li>
+                                    <li>T5</li>
+                                    <li>Custom Transformers</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
