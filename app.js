@@ -1,4 +1,13 @@
-// Sample inputs and application data
+// API Configuration
+const API_BASE_URL = 'http://127.0.0.1:5000/api';
+const SESSION_ID = 'demo-session-' + Date.now();
+
+// Utility delay function (returns a Promise)
+function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Sample inputs and application data (for fallback/offline mode)
 const sampleInputs = {
     "single_sentence": {
         name: "Single Sentence",
@@ -28,46 +37,12 @@ const sampleInputs = {
 };
 
 const processingStages = [
-    { stage: "Initializing model...", duration: 500, progress: 10 },
-    { stage: "Tokenizing input...", duration: 800, progress: 25 },
-    { stage: "Processing layers 1-5...", duration: 1000, progress: 40 },
-    { stage: "Applying memory augmentation...", duration: 1200, progress: 65 },
-    { stage: "Updating memory states...", duration: 800, progress: 80 },
-    { stage: "Generating final output...", duration: 600, progress: 100 }
-];
-
-const sampleOutputs = {
-    "single_sentence": {
-        original: "Standard transformer output with local attention patterns and basic token relationships.",
-        memory_enhanced: "Enhanced output incorporating persistent memory context with improved coherence and contextual understanding.",
-        memory_slots_used: 15,
-        attention_scores: [0.89, 0.76, 0.92, 0.68],
-        context_similarity: 0.0
-    },
-    "multi_sentence": {
-        original: "Individual sentence processing without cross-sentence context or coreference resolution.",
-        memory_enhanced: "Coherent multi-sentence understanding with coreference resolution and enhanced contextual linking between sentences.",
-        memory_slots_used: 28,
-        attention_scores: [0.94, 0.88, 0.91],
-        context_similarity: 0.73
-    },
-    "story_sequence": {
-        original: "Sentence-by-sentence processing with limited narrative coherence and character tracking.",
-        memory_enhanced: "Full narrative understanding with character and plot continuity maintained across the sequence through memory persistence.",
-        memory_slots_used: 42,
-        attention_scores: [0.96, 0.92, 0.89, 0.85],
-        context_similarity: 0.87
-    }
-};
-
-const memoryConfigs = [
-    {name: "Base Model", layers: 0, memory_size: 0, params: 110000000, overhead: 0.0},
-    {name: "Single Layer (64)", layers: 1, memory_size: 64, params: 112409984, overhead: 2.19},
-    {name: "Single Layer (128)", layers: 1, memory_size: 128, params: 112458624, overhead: 2.24},
-    {name: "Two Layer (64)", layers: 2, memory_size: 64, params: 114819968, overhead: 4.38},
-    {name: "Two Layer (128)", layers: 2, memory_size: 128, params: 114917248, overhead: 4.47},
-    {name: "Multi Layer (64)", layers: 3, memory_size: 64, params: 117229952, overhead: 6.57},
-    {name: "Multi Layer (128)", layers: 3, memory_size: 128, params: 117375872, overhead: 6.71}
+    { stage: "Initializing model...", duration: 300, progress: 10 },
+    { stage: "Tokenizing input...", duration: 400, progress: 25 },
+    { stage: "Processing through transformer layers...", duration: 1000, progress: 50 },
+    { stage: "Applying memory augmentation...", duration: 800, progress: 75 },
+    { stage: "Updating memory states...", duration: 500, progress: 90 },
+    { stage: "Finalizing output...", duration: 300, progress: 100 }
 ];
 
 // Chart colors from design system
@@ -78,7 +53,9 @@ let appState = {
     sequencesProcessed: 0,
     memoryState: [],
     currentSample: null,
-    processingHistory: []
+    processingHistory: [],
+    modelInitialized: false,
+    apiAvailable: true
 };
 
 // DOM Elements
@@ -117,6 +94,84 @@ const activeSlotsSpan = document.getElementById('active-slots');
 const comparisonTabs = document.querySelectorAll('.comparison-tab');
 const outputBoxes = document.querySelectorAll('.output-box');
 
+// API Functions
+async function initializeModel() {
+    try {
+        const memorySize = parseInt(memorySizeSlider.value);
+        const memoryLayers = parseInt(memoryLayersSlider.value);
+        
+        showNotification('Initializing model...', 'info');
+        
+        const response = await fetch(`${API_BASE_URL}/initialize`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: SESSION_ID,
+                memory_size: memorySize,
+                memory_layers: Array.from({length: memoryLayers}, (_, i) => 6 + i * 3)
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            appState.modelInitialized = true;
+            appState.apiAvailable = true;
+            showNotification('Model initialized successfully!', 'success');
+            console.log('Model stats:', data.memory_stats);
+        } else {
+            throw new Error(data.error || 'Failed to initialize model');
+        }
+    } catch (error) {
+        console.error('Failed to initialize model:', error);
+        appState.apiAvailable = false;
+        showNotification('API not available. Using demo mode.', 'warning');
+    }
+}
+
+async function processWithAPI(text) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/process`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: SESSION_ID,
+                text: text,
+                use_memory: true
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (!data.success) {
+            throw new Error(data.error || 'Processing failed');
+        }
+        
+        return data;
+    } catch (error) {
+        console.error('API processing error:', error);
+        throw error;
+    }
+}
+
+async function resetMemoryAPI() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/reset`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: SESSION_ID
+            })
+        });
+        
+        const data = await response.json();
+        return data.success;
+    } catch (error) {
+        console.error('API reset error:', error);
+        return false;
+    }
+}
+
 // Initialize application
 document.addEventListener('DOMContentLoaded', function() {
     initializeTabs();
@@ -127,7 +182,32 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeComparison();
     initializeMemoryVisualization();
     populateComparisonTable();
+    
+    // Check API availability and initialize model
+    checkAPIHealth();
 });
+
+async function checkAPIHealth() {
+    try {
+        console.log('Checking API health...');
+        const response = await fetch(`${API_BASE_URL}/health`);
+        const data = await response.json();
+        
+        console.log('API health response:', data);
+        
+        if (data.status === 'healthy') {
+            appState.apiAvailable = true;
+            console.log('API is healthy, initializing model...');
+            showNotification('Connected to model API', 'success');
+            // Auto-initialize model
+            await initializeModel();
+        }
+    } catch (error) {
+        console.error('API health check failed:', error);
+        appState.apiAvailable = false;
+        showNotification('Running in demo mode (API not available)', 'info');
+    }
+}
 
 // Tab Navigation
 function initializeTabs() {
@@ -192,6 +272,15 @@ function initializeSliders() {
     blendFactorSlider.addEventListener('input', (e) => {
         blendFactorValue.textContent = parseFloat(e.target.value).toFixed(1);
     });
+    
+    // Reinitialize model when configuration changes
+    [memorySizeSlider, memoryLayersSlider].forEach(slider => {
+        slider.addEventListener('change', async () => {
+            if (appState.apiAvailable && appState.modelInitialized) {
+                await initializeModel();
+            }
+        });
+    });
 }
 
 // Sample Input Handling
@@ -214,7 +303,6 @@ function loadSample() {
         inputText.value = sample.text;
         inputText.focus();
         
-        // Show sample loaded feedback
         showNotification(`Loaded: ${sample.name}`, 'success');
     }
 }
@@ -235,7 +323,7 @@ function initializeMemoryVisualization() {
 
 function updateMemoryVisualization() {
     const memorySize = parseInt(memorySizeSlider.value);
-    const slotsToShow = Math.min(32, memorySize); // Show up to 32 slots visually
+    const slotsToShow = Math.min(32, memorySize);
     
     memorySlots.innerHTML = '';
     
@@ -247,7 +335,6 @@ function updateMemoryVisualization() {
         memorySlots.appendChild(slot);
     }
     
-    // Apply current memory state
     applyMemoryState();
 }
 
@@ -272,7 +359,6 @@ function initializeDemo() {
     resetMemoryBtn.addEventListener('click', resetMemory);
     exportResultsBtn.addEventListener('click', exportResults);
     
-    // Initialize comparison tabs
     comparisonTabs.forEach(tab => {
         tab.addEventListener('click', (e) => {
             const outputType = e.target.getAttribute('data-output');
@@ -281,35 +367,35 @@ function initializeDemo() {
     });
 }
 
-function processSequence() {
+async function processSequence() {
     const text = inputText.value.trim();
     if (!text) {
         showNotification('Please enter some text to process', 'error');
         return;
     }
     
-    const memorySize = parseInt(memorySizeSlider.value);
-    const memoryLayers = parseInt(memoryLayersSlider.value);
-    const blendFactor = parseFloat(blendFactorSlider.value);
-    
-    startProcessing(text, memorySize, memoryLayers, blendFactor);
+    await startProcessing(text, false);
 }
 
-function processNextSequence() {
+async function processNextSequence() {
     const text = inputText.value.trim();
     if (!text) {
         showNotification('Please enter text for the next sequence', 'error');
         return;
     }
     
-    const memorySize = parseInt(memorySizeSlider.value);
-    const memoryLayers = parseInt(memoryLayersSlider.value);
-    const blendFactor = parseFloat(blendFactorSlider.value);
-    
-    startProcessing(text, memorySize, memoryLayers, blendFactor, true);
+    await startProcessing(text, true);
 }
 
-function resetMemory() {
+async function resetMemory() {
+    if (appState.apiAvailable && appState.modelInitialized) {
+        const success = await resetMemoryAPI();
+        if (!success) {
+            showNotification('Failed to reset memory via API', 'error');
+            return;
+        }
+    }
+    
     appState.sequencesProcessed = 0;
     appState.memoryState = [];
     appState.processingHistory = [];
@@ -324,7 +410,7 @@ function resetMemory() {
     showNotification('Memory state reset', 'info');
 }
 
-async function startProcessing(text, memorySize, memoryLayers, blendFactor, isNextSequence = false) {
+async function startProcessing(text, isNextSequence = false) {
     // Disable controls
     processBtn.disabled = true;
     processNextBtn.disabled = true;
@@ -334,30 +420,44 @@ async function startProcessing(text, memorySize, memoryLayers, blendFactor, isNe
     processingPanel.style.display = 'block';
     
     try {
-        // Run through processing stages
+        // Run through processing stages with visual feedback
         for (let i = 0; i < processingStages.length; i++) {
             const stage = processingStages[i];
             processingStage.textContent = stage.stage;
             progressFill.style.width = `${stage.progress}%`;
-            
-            // Simulate memory state updates during processing
-            if (i === 3) { // Memory augmentation stage
-                simulateMemoryUpdates(memorySize);
-            }
-            
             await delay(stage.duration);
         }
         
-        // Generate results
-        const results = simulateProcessing(text, memorySize, memoryLayers, blendFactor, isNextSequence);
+        let results;
         
-        // Update application state
-        appState.sequencesProcessed++;
+        // Try API first if available
+        if (appState.apiAvailable && appState.modelInitialized) {
+            try {
+                results = await processWithAPI(text);
+                
+                // Update memory state from API response
+                if (results.memoryState) {
+                    appState.memoryState = results.memoryState;
+                    applyMemoryState();
+                }
+                
+                if (results.sequencesProcessed !== undefined) {
+                    appState.sequencesProcessed = results.sequencesProcessed;
+                }
+                
+            } catch (apiError) {
+                console.error('API processing failed, falling back to demo mode:', apiError);
+                showNotification('API error, using demo mode', 'warning');
+                results = simulateDemoProcessing(text, isNextSequence);
+            }
+        } else {
+            // Use demo mode
+            results = simulateDemoProcessing(text, isNextSequence);
+        }
+        
+        // Store in history
         appState.processingHistory.push({
             text,
-            memorySize,
-            memoryLayers,
-            blendFactor,
             results,
             timestamp: Date.now()
         });
@@ -372,7 +472,8 @@ async function startProcessing(text, memorySize, memoryLayers, blendFactor, isNe
         showNotification('Processing completed successfully!', 'success');
         
     } catch (error) {
-        showNotification('Processing failed. Please try again.', 'error');
+        console.error('Processing error:', error);
+        showNotification(`Processing failed: ${error.message}`, 'error');
     } finally {
         // Hide processing panel and re-enable controls
         processingPanel.style.display = 'none';
@@ -382,11 +483,16 @@ async function startProcessing(text, memorySize, memoryLayers, blendFactor, isNe
     }
 }
 
-function simulateMemoryUpdates(memorySize) {
-    const slotsToUpdate = Math.min(32, memorySize);
-    const updateCount = Math.floor(slotsToUpdate * 0.4); // Update ~40% of slots
+function simulateDemoProcessing(text, isNextSequence) {
+    // Fallback demo mode (original simulation logic)
+    const memorySize = parseInt(memorySizeSlider.value);
+    const memoryLayers = parseInt(memoryLayersSlider.value);
+    const wordCount = text.split(/\s+/).length;
     
-    // Randomly activate some memory slots
+    // Simulate memory updates
+    const slotsToUpdate = Math.min(32, memorySize);
+    const updateCount = Math.floor(slotsToUpdate * 0.4);
+    
     for (let i = 0; i < updateCount; i++) {
         const slotIndex = Math.floor(Math.random() * slotsToUpdate);
         const intensity = Math.random();
@@ -401,37 +507,24 @@ function simulateMemoryUpdates(memorySize) {
     }
     
     applyMemoryState();
-}
-
-function simulateProcessing(text, memorySize, memoryLayers, blendFactor, isNextSequence) {
-    const wordCount = text.split(/\s+/).length;
-    const baseParams = 110000000;
+    appState.sequencesProcessed++;
     
-    // Calculate realistic metrics
     const memoryUsage = Math.min(95, 30 + (memorySize / 256 * 50) + (memoryLayers * 15) + (isNextSequence ? 10 : 0));
     const processingTime = Math.round(50 + (wordCount * 2) + (memorySize * 0.1) + (memoryLayers * 10));
+    const baseParams = 110000000;
     const paramCount = Math.round(baseParams + (memorySize * memoryLayers * 768 * 3));
-    
-    // Get sample-specific outputs if available
-    let sampleType = appState.currentSample || 'single_sentence';
-    if (!sampleOutputs[sampleType]) {
-        sampleType = 'single_sentence';
-    }
-    
-    const sampleData = sampleOutputs[sampleType];
-    const contextSimilarity = isNextSequence ? 
-        Math.min(0.95, (appState.sequencesProcessed * 0.15) + sampleData.context_similarity) : 
-        sampleData.context_similarity;
+    const memorySlotsUsed = Math.floor(memorySize * 0.4) + (isNextSequence ? Math.floor(Math.random() * 10) : 0);
+    const contextSimilarity = isNextSequence ? Math.min(0.95, appState.sequencesProcessed * 0.15) : 0.0;
     
     return {
         memoryUsage: memoryUsage.toFixed(1),
         processingTime: processingTime,
         paramCount: formatParamCount(paramCount),
         contextSimilarity: contextSimilarity.toFixed(2),
-        originalOutput: sampleData.original,
-        memoryEnhancedOutput: sampleData.memory_enhanced + (isNextSequence ? ' Enhanced by previous sequence memory.' : ''),
-        attentionScores: sampleData.attention_scores,
-        memorySlotsUsed: sampleData.memory_slots_used + (isNextSequence ? Math.floor(Math.random() * 10) : 0)
+        originalOutput: `Processed ${wordCount} tokens using standard transformer attention. Local context maintained within sequence boundaries.`,
+        memoryEnhancedOutput: `Enhanced processing with memory augmentation across ${memoryLayers} layer(s). Utilizing ${memorySlotsUsed} memory slots. Cross-sequence context preserved.${isNextSequence ? ' Building on previous sequences.' : ''}`,
+        attentionScores: [0.89, 0.76, 0.92, 0.68].map(s => s + (Math.random() * 0.1 - 0.05)),
+        memorySlotsUsed: memorySlotsUsed
     };
 }
 
@@ -519,7 +612,27 @@ function switchOutputTab(outputType) {
     }
 }
 
-function exportResults() {
+async function exportResults() {
+    if (appState.apiAvailable && appState.modelInitialized) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/export`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: SESSION_ID })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                downloadJSON(result.data, `memory-transformer-results-${Date.now()}.json`);
+                showNotification('Results exported successfully!', 'success');
+                return;
+            }
+        } catch (error) {
+            console.error('API export failed:', error);
+        }
+    }
+    
+    // Fallback to local export
     const results = {
         timestamp: new Date().toISOString(),
         configuration: {
@@ -531,27 +644,41 @@ function exportResults() {
         memoryState: appState.memoryState
     };
     
-    const dataStr = JSON.stringify(results, null, 2);
+    downloadJSON(results, `memory-transformer-results-${Date.now()}.json`);
+    showNotification('Results exported successfully!', 'success');
+}
+
+function downloadJSON(data, filename) {
+    const dataStr = JSON.stringify(data, null, 2);
     const dataBlob = new Blob([dataStr], { type: 'application/json' });
     const url = URL.createObjectURL(dataBlob);
     
     const link = document.createElement('a');
     link.href = url;
-    link.download = `memory-transformer-results-${Date.now()}.json`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     
     URL.revokeObjectURL(url);
-    showNotification('Results exported successfully!', 'success');
 }
 
-// Model Comparison
+// Model Comparison (unchanged)
 function initializeComparison() {
     // Chart will be initialized when tab is opened
 }
 
 function initializeChart() {
+    const memoryConfigs = [
+        {name: "Base Model", layers: 0, memory_size: 0, params: 110000000, overhead: 0.0},
+        {name: "Single Layer (64)", layers: 1, memory_size: 64, params: 112409984, overhead: 2.19},
+        {name: "Single Layer (128)", layers: 1, memory_size: 128, params: 112458624, overhead: 2.24},
+        {name: "Two Layer (64)", layers: 2, memory_size: 64, params: 114819968, overhead: 4.38},
+        {name: "Two Layer (128)", layers: 2, memory_size: 128, params: 114917248, overhead: 4.47},
+        {name: "Multi Layer (64)", layers: 3, memory_size: 64, params: 117229952, overhead: 6.57},
+        {name: "Multi Layer (128)", layers: 3, memory_size: 128, params: 117375872, overhead: 6.71}
+    ];
+    
     const ctx = document.getElementById('overhead-chart');
     if (!ctx || ctx.chartInstance) return;
     
@@ -631,6 +758,16 @@ function initializeChart() {
 }
 
 function populateComparisonTable() {
+    const memoryConfigs = [
+        {name: "Base Model", layers: 0, memory_size: 0, params: 110000000, overhead: 0.0},
+        {name: "Single Layer (64)", layers: 1, memory_size: 64, params: 112409984, overhead: 2.19},
+        {name: "Single Layer (128)", layers: 1, memory_size: 128, params: 112458624, overhead: 2.24},
+        {name: "Two Layer (64)", layers: 2, memory_size: 64, params: 114819968, overhead: 4.38},
+        {name: "Two Layer (128)", layers: 2, memory_size: 128, params: 114917248, overhead: 4.47},
+        {name: "Multi Layer (64)", layers: 3, memory_size: 64, params: 117229952, overhead: 6.57},
+        {name: "Multi Layer (128)", layers: 3, memory_size: 128, params: 117375872, overhead: 6.71}
+    ];
+    
     if (!comparisonTableBody) return;
     
     comparisonTableBody.innerHTML = '';
@@ -658,145 +795,22 @@ function formatParamCount(count) {
         return (count / 1000).toFixed(1) + 'K';
     }
     return count.toString();
-}
+}   
 
-function delay(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
+// Simple fallback notification function
 function showNotification(message, type = 'info') {
-    // Create notification element
-    const notification = document.createElement('div');
-    notification.className = `status status--${type}`;
-    notification.textContent = message;
-    notification.style.position = 'fixed';
-    notification.style.top = '20px';
-    notification.style.right = '20px';
-    notification.style.zIndex = '1000';
-    notification.style.maxWidth = '300px';
-    notification.style.animation = 'slideIn 0.3s ease';
+    const colors = { info: '#2196F3', success: '#4CAF50', warning: '#FFC107', error: '#F44336' };
+    const color = colors[type] || '#2196F3';
+    console.log(`[${type.toUpperCase()}] ${message}`);
     
-    document.body.appendChild(notification);
-    
-    // Remove notification after 3 seconds
-    setTimeout(() => {
-        notification.style.animation = 'fadeOut 0.3s ease forwards';
-        setTimeout(() => {
-            if (notification.parentNode) {
-                document.body.removeChild(notification);
-            }
-        }, 300);
-    }, 3000);
+    const notice = document.createElement('div');
+    notice.textContent = message;
+    notice.style.cssText = `
+        position: fixed; bottom: 20px; right: 20px;
+        background: ${color}; color: white;
+        padding: 10px 15px; border-radius: 5px;
+        font-family: sans-serif; z-index: 9999;
+    `;
+    document.body.appendChild(notice);
+    setTimeout(() => notice.remove(), 3000);
 }
-
-// Enhanced interactivity
-document.addEventListener('DOMContentLoaded', function() {
-    // Add hover effects to feature cards
-    const featureCards = document.querySelectorAll('.feature-card');
-    featureCards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-            this.style.transform = 'translateY(-4px) scale(1.02)';
-        });
-        
-        card.addEventListener('mouseleave', function() {
-            this.style.transform = 'translateY(0) scale(1)';
-        });
-    });
-    
-    // Add smooth scrolling for internal links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function(e) {
-            e.preventDefault();
-            const target = document.querySelector(this.getAttribute('href'));
-            if (target) {
-                target.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
-            }
-        });
-    });
-    
-    // Add keyboard navigation for tabs
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-            const activeTab = document.querySelector('.tab-btn.active');
-            const allTabs = Array.from(document.querySelectorAll('.tab-btn'));
-            const currentIndex = allTabs.indexOf(activeTab);
-            
-            let nextIndex;
-            if (e.key === 'ArrowLeft') {
-                nextIndex = currentIndex > 0 ? currentIndex - 1 : allTabs.length - 1;
-            } else {
-                nextIndex = currentIndex < allTabs.length - 1 ? currentIndex + 1 : 0;
-            }
-            
-            const nextTab = allTabs[nextIndex];
-            if (nextTab && document.activeElement === activeTab) {
-                nextTab.click();
-                nextTab.focus();
-            }
-        }
-    });
-    
-    // Add progressive enhancement for range inputs
-    const rangeInputs = document.querySelectorAll('input[type="range"]');
-    rangeInputs.forEach(input => {
-        const track = document.createElement('div');
-        track.className = 'range-track';
-        track.style.position = 'absolute';
-        track.style.top = '50%';
-        track.style.left = '0';
-        track.style.right = '0';
-        track.style.height = '6px';
-        track.style.background = 'var(--color-primary)';
-        track.style.borderRadius = 'var(--radius-full)';
-        track.style.transform = 'translateY(-50%)';
-        track.style.transformOrigin = 'left';
-        track.style.pointerEvents = 'none';
-        track.style.opacity = '0.3';
-        
-        input.parentElement.style.position = 'relative';
-        input.parentElement.appendChild(track);
-        
-        function updateTrack() {
-            const value = (input.value - input.min) / (input.max - input.min);
-            track.style.transform = `translateY(-50%) scaleX(${value})`;
-        }
-        
-        input.addEventListener('input', updateTrack);
-        updateTrack();
-    });
-});
-
-// Performance monitoring
-let performanceMetrics = {
-    tabSwitches: 0,
-    demoRuns: 0,
-    chartLoads: 0,
-    sequencesProcessed: 0
-};
-
-// Track user interactions
-function trackInteraction(action, details = {}) {
-    performanceMetrics[action] = (performanceMetrics[action] || 0) + 1;
-    
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        console.log(`Action: ${action}`, details, performanceMetrics);
-    }
-}
-
-// Add CSS for notification animations
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes slideIn {
-        from { transform: translateX(100%); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
-    }
-    
-    @keyframes fadeOut {
-        from { transform: translateX(0); opacity: 1; }
-        to { transform: translateX(100%); opacity: 0; }
-    }
-`;
-document.head.appendChild(style);
